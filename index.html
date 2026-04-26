@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1a1a2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>積ん読ログ / BookLog</title>
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;600;800&family=DM+Mono:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0f0e17;
+    --paper: #fffcf5;
+    --accent: #e85d4a;
+    --gold: #c9a84c;
+    --muted: #8a8a99;
+    --surface: #f5f0e8;
+    --border: #d4cdc0;
+    --success: #2d7a5c;
+    --shadow: 0 4px 24px rgba(15,14,23,0.12);
+    --shadow-lg: 0 12px 48px rgba(15,14,23,0.2);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: sticky; top: 0; z-index: 100;
+    background: var(--ink);
+    padding: 14px 20px 12px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 3px solid var(--gold);
+  }
+  .logo {
+    font-family: 'Shippori Mincho', serif;
+    font-size: 1.35rem; font-weight: 800;
+    color: var(--paper);
+    letter-spacing: .05em;
+    line-height: 1.1;
+  }
+  .logo span { color: var(--gold); }
+  .logo-sub { font-size: .65rem; color: var(--muted); font-family: 'DM Mono', monospace; letter-spacing:.12em; margin-top:2px; }
+  .header-actions { display: flex; gap: 10px; align-items: center; }
+
+  .btn-icon {
+    background: none; border: 1.5px solid rgba(255,255,255,.2);
+    border-radius: 8px; padding: 7px 10px;
+    color: var(--paper); font-size: .75rem;
+    cursor: pointer; font-family: 'DM Mono', monospace;
+    transition: all .2s; letter-spacing:.05em;
+  }
+  .btn-icon:active { transform: scale(.95); }
+  .btn-icon.active { border-color: var(--gold); color: var(--gold); }
+
+  /* ── TABS ── */
+  .tabs {
+    display: flex; background: var(--ink);
+    border-bottom: 1px solid rgba(255,255,255,.08);
+  }
+  .tab {
+    flex: 1; padding: 10px 4px;
+    text-align: center; font-size: .72rem;
+    color: var(--muted); cursor: pointer;
+    font-family: 'DM Mono', monospace; letter-spacing:.06em;
+    border-bottom: 2px solid transparent;
+    transition: all .2s;
+  }
+  .tab.active { color: var(--gold); border-color: var(--gold); }
+  .tab-icon { font-size: 1.1rem; display: block; margin-bottom: 2px; }
+
+  /* ── PANELS ── */
+  .panel { display: none; padding: 20px 16px 100px; }
+  .panel.active { display: block; }
+
+  /* ── SECTION TITLE ── */
+  .section-title {
+    font-family: 'Shippori Mincho', serif;
+    font-size: 1.1rem; font-weight: 600;
+    color: var(--ink); margin-bottom: 16px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-title::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+
+  /* ── CAMERA CARD ── */
+  .camera-card {
+    background: var(--ink); border-radius: 16px;
+    overflow: hidden; margin-bottom: 16px;
+    position: relative; aspect-ratio: 3/4; max-height: 340px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  .camera-placeholder {
+    text-align: center; color: var(--muted);
+    pointer-events: none;
+  }
+  .camera-placeholder .cam-icon { font-size: 3rem; display: block; margin-bottom: 8px; opacity: .5; }
+  .camera-placeholder p { font-size: .82rem; }
+  #preview-img {
+    width: 100%; height: 100%; object-fit: cover;
+    display: none; border-radius: 16px;
+  }
+  #camera-input { display: none; }
+
+  /* ── MODE BUTTONS ── */
+  .mode-btns { display: flex; gap: 10px; margin-bottom: 16px; }
+  .mode-btn {
+    flex: 1; padding: 12px 8px;
+    border: 2px solid var(--border); border-radius: 12px;
+    background: white; font-size: .8rem;
+    cursor: pointer; text-align: center;
+    transition: all .2s; font-family: 'Noto Sans JP', sans-serif;
+  }
+  .mode-btn .icon { font-size: 1.4rem; display: block; margin-bottom: 4px; }
+  .mode-btn.selected { border-color: var(--accent); background: #fff5f4; color: var(--accent); }
+
+  /* ── ANALYZE BTN ── */
+  .btn-primary {
+    width: 100%; padding: 16px;
+    background: var(--accent); color: white;
+    border: none; border-radius: 12px;
+    font-size: 1rem; font-weight: 700;
+    cursor: pointer; font-family: 'Noto Sans JP', sans-serif;
+    transition: all .2s; letter-spacing:.04em;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn-primary:active { transform: scale(.97); filter: brightness(.9); }
+  .btn-primary:disabled { background: var(--muted); cursor: not-allowed; }
+  .btn-secondary {
+    width: 100%; padding: 13px;
+    background: none; color: var(--ink);
+    border: 2px solid var(--border); border-radius: 12px;
+    font-size: .9rem; cursor: pointer;
+    font-family: 'Noto Sans JP', sans-serif;
+    transition: all .2s; margin-top: 10px;
+  }
+  .btn-secondary:active { background: var(--surface); }
+
+  /* ── RESULT CARD ── */
+  .result-card {
+    background: white; border-radius: 16px;
+    border: 1.5px solid var(--border);
+    padding: 16px; margin-top: 16px;
+    box-shadow: var(--shadow);
+    display: none;
+  }
+  .result-card.show { display: block; animation: slideUp .3s ease; }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .field-row { margin-bottom: 14px; }
+  .field-label {
+    font-size: .7rem; color: var(--muted);
+    font-family: 'DM Mono', monospace; letter-spacing:.1em;
+    text-transform: uppercase; margin-bottom: 4px;
+  }
+  .field-value {
+    font-size: .95rem; color: var(--ink);
+    font-family: 'Shippori Mincho', serif; font-weight: 600;
+  }
+  .field-value.mono { font-family: 'DM Mono', monospace; font-weight: 400; font-size: .85rem; }
+  .field-value.muted { color: var(--muted); font-size: .82rem; font-family: 'DM Mono',monospace; font-weight: 400; }
+
+  /* editable fields */
+  .editable-field {
+    width: 100%; border: 1.5px solid var(--border);
+    border-radius: 8px; padding: 10px 12px;
+    font-size: .95rem; font-family: 'Shippori Mincho', serif;
+    color: var(--ink); background: var(--surface);
+    outline: none; transition: border .2s;
+    -webkit-appearance: none;
+  }
+  .editable-field:focus { border-color: var(--accent); background: white; }
+
+  textarea.editable-field {
+    resize: none; min-height: 90px;
+    font-family: 'Noto Sans JP', sans-serif; font-size: .9rem;
+  }
+
+  /* ── META ROW ── */
+  .meta-row {
+    display: flex; gap: 8px; flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .meta-chip {
+    background: var(--surface); border-radius: 20px;
+    padding: 5px 12px; font-size: .72rem;
+    color: var(--muted); font-family: 'DM Mono', monospace;
+    display: flex; align-items: center; gap: 5px;
+  }
+
+  /* ── SAVE BTN ── */
+  .save-btn {
+    width: 100%; padding: 15px;
+    background: var(--success); color: white;
+    border: none; border-radius: 12px;
+    font-size: 1rem; font-weight: 700;
+    cursor: pointer; font-family: 'Noto Sans JP', sans-serif;
+    transition: all .2s; margin-top: 6px;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .save-btn:active { filter: brightness(.9); transform: scale(.97); }
+  .save-btn:disabled { background: var(--muted); }
+
+  /* ── LOG LIST ── */
+  .log-item {
+    background: white; border-radius: 14px;
+    border: 1.5px solid var(--border);
+    padding: 14px; margin-bottom: 12px;
+    display: flex; gap: 12px; align-items: flex-start;
+    box-shadow: 0 2px 8px rgba(0,0,0,.05);
+    cursor: pointer; transition: transform .15s;
+  }
+  .log-item:active { transform: scale(.98); }
+  .log-thumb {
+    width: 52px; height: 72px; border-radius: 6px;
+    object-fit: cover; flex-shrink: 0;
+    background: var(--surface);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.5rem;
+    border: 1px solid var(--border);
+  }
+  .log-thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }
+  .log-info { flex: 1; min-width: 0; }
+  .log-title {
+    font-family: 'Shippori Mincho', serif; font-weight: 600;
+    font-size: .95rem; margin-bottom: 3px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .log-author { font-size: .78rem; color: var(--muted); margin-bottom: 5px; }
+  .log-meta {
+    font-size: .68rem; color: var(--muted);
+    font-family: 'DM Mono', monospace;
+  }
+  .log-memo {
+    font-size: .78rem; color: var(--ink); opacity: .7;
+    margin-top: 4px;
+    overflow: hidden; text-overflow: ellipsis;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  }
+  .badge {
+    background: var(--surface); color: var(--muted);
+    font-size: .65rem; font-family: 'DM Mono', monospace;
+    padding: 2px 7px; border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  .badge.cover { background: #fff5f4; color: var(--accent); border-color: #f5c5bf; }
+  .badge.barcode { background: #f0f8f4; color: var(--success); border-color: #b5dcc9; }
+
+  /* ── SETTINGS ── */
+  .settings-section { margin-bottom: 24px; }
+  .settings-label {
+    font-size: .7rem; color: var(--muted);
+    font-family: 'DM Mono', monospace; letter-spacing: .1em;
+    text-transform: uppercase; margin-bottom: 8px;
+  }
+  .settings-field {
+    width: 100%; border: 1.5px solid var(--border);
+    border-radius: 10px; padding: 12px 14px;
+    font-size: .9rem; font-family: 'DM Mono', monospace;
+    color: var(--ink); background: var(--surface);
+    outline: none; transition: border .2s;
+    -webkit-appearance: none; -webkit-text-security: disc;
+  }
+  .settings-field.visible { -webkit-text-security: none; }
+  .settings-field:focus { border-color: var(--accent); background: white; }
+  .settings-note {
+    font-size: .72rem; color: var(--muted); margin-top: 6px; line-height: 1.5;
+  }
+  .settings-note a { color: var(--accent); }
+
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 0; border-bottom: 1px solid var(--border);
+  }
+  .toggle-row:last-child { border: none; }
+  .toggle-label { font-size: .88rem; }
+  .toggle-sub { font-size: .72rem; color: var(--muted); margin-top: 2px; }
+
+  /* ── LOADING OVERLAY ── */
+  .loading-overlay {
+    display: none; position: fixed; inset: 0; z-index: 999;
+    background: rgba(15,14,23,.75); backdrop-filter: blur(4px);
+    align-items: center; justify-content: center; flex-direction: column;
+    gap: 16px;
+  }
+  .loading-overlay.show { display: flex; }
+  .spinner {
+    width: 44px; height: 44px;
+    border: 3px solid rgba(255,255,255,.2);
+    border-top-color: var(--gold);
+    border-radius: 50%; animation: spin .9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { color: white; font-size: .9rem; font-family: 'DM Mono', monospace; letter-spacing:.05em; }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: var(--ink); color: white;
+    padding: 12px 20px; border-radius: 24px;
+    font-size: .85rem; font-family: 'DM Mono', monospace;
+    opacity: 0; transition: all .3s; z-index: 998;
+    white-space: nowrap; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.success { background: var(--success); }
+  .toast.error { background: var(--accent); }
+
+  /* ── EMPTY STATE ── */
+  .empty-state {
+    text-align: center; padding: 60px 20px;
+    color: var(--muted);
+  }
+  .empty-state .empty-icon { font-size: 3.5rem; display: block; margin-bottom: 16px; opacity: .4; }
+  .empty-state p { font-size: .9rem; line-height: 1.7; }
+
+  /* ── MODAL ── */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0; z-index: 200;
+    background: rgba(15,14,23,.6); backdrop-filter: blur(4px);
+    align-items: flex-end; justify-content: center;
+    padding: 0;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: var(--paper); border-radius: 24px 24px 0 0;
+    width: 100%; max-height: 85dvh; overflow-y: auto;
+    padding: 24px 20px 40px;
+    animation: slideUpModal .3s ease;
+  }
+  @keyframes slideUpModal {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+  .modal-handle {
+    width: 40px; height: 4px; background: var(--border);
+    border-radius: 2px; margin: 0 auto 20px;
+  }
+  .modal-title {
+    font-family: 'Shippori Mincho', serif; font-size: 1.2rem;
+    font-weight: 600; margin-bottom: 20px;
+  }
+
+  /* ── STATS ── */
+  .stats-row {
+    display: grid; grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px; margin-bottom: 20px;
+  }
+  .stat-card {
+    background: var(--ink); border-radius: 12px;
+    padding: 14px 10px; text-align: center;
+  }
+  .stat-num {
+    font-family: 'DM Mono', monospace; font-size: 1.6rem;
+    color: var(--gold); font-weight: 500;
+  }
+  .stat-label {
+    font-size: .65rem; color: var(--muted);
+    font-family: 'DM Mono', monospace; letter-spacing:.08em;
+    margin-top: 3px;
+  }
+
+  /* ── SEARCH ── */
+  .search-box {
+    width: 100%; border: 1.5px solid var(--border);
+    border-radius: 10px; padding: 11px 14px;
+    font-size: .9rem; font-family: 'Noto Sans JP', sans-serif;
+    color: var(--ink); background: white;
+    outline: none; transition: border .2s;
+    -webkit-appearance: none; margin-bottom: 14px;
+  }
+  .search-box:focus { border-color: var(--accent); }
+
+  /* ── DIVIDER ── */
+  .divider { height: 1px; background: var(--border); margin: 12px 0; }
+
+  /* ── CSV EXPORT ── */
+  .export-row { display: flex; gap: 10px; }
+  .export-btn {
+    flex: 1; padding: 12px;
+    border: 1.5px solid var(--border); border-radius: 10px;
+    background: white; font-size: .82rem;
+    cursor: pointer; text-align: center;
+    font-family: 'Noto Sans JP', sans-serif;
+    transition: all .2s;
+  }
+  .export-btn:active { background: var(--surface); }
+  .export-btn .icon { font-size: 1.3rem; display: block; margin-bottom: 4px; }
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div class="loading-overlay" id="loading">
+  <div class="spinner"></div>
+  <div class="loading-text" id="loading-text">解析中 / Analyzing…</div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- HEADER -->
+<header>
+  <div>
+    <div class="logo">積ん読<span>ログ</span></div>
+    <div class="logo-sub">BookLog PWA</div>
+  </div>
+  <div class="header-actions">
+    <button class="btn-icon" id="lang-btn" onclick="toggleLang()">EN</button>
+    <button class="btn-icon" onclick="showTab('settings')">⚙</button>
+  </div>
+</header>
+
+<!-- TABS -->
+<div class="tabs">
+  <div class="tab active" onclick="showTab('capture')" id="tab-capture">
+    <span class="tab-icon">📷</span>
+    <span data-ja="撮影" data-en="Capture">撮影</span>
+  </div>
+  <div class="tab" onclick="showTab('log')" id="tab-log">
+    <span class="tab-icon">📚</span>
+    <span data-ja="ログ" data-en="Log">ログ</span>
+  </div>
+  <div class="tab" onclick="showTab('settings')" id="tab-settings">
+    <span class="tab-icon">⚙️</span>
+    <span data-ja="設定" data-en="Settings">設定</span>
+  </div>
+</div>
+
+<!-- PANEL: CAPTURE -->
+<div class="panel active" id="panel-capture">
+  <p class="section-title" data-ja="撮影モード" data-en="Scan Mode">撮影モード</p>
+
+  <div class="mode-btns">
+    <div class="mode-btn selected" id="mode-cover" onclick="selectMode('cover')">
+      <span class="icon">📖</span>
+      <span data-ja="表紙" data-en="Cover">表紙</span>
+    </div>
+    <div class="mode-btn" id="mode-barcode" onclick="selectMode('barcode')">
+      <span class="icon">▦</span>
+      <span data-ja="バーコード" data-en="Barcode">バーコード</span>
+    </div>
+  </div>
+
+  <div class="camera-card" onclick="openCamera()">
+    <img id="preview-img" src="" alt="preview">
+    <div class="camera-placeholder" id="cam-placeholder">
+      <span class="cam-icon">📷</span>
+      <p data-ja="タップして撮影" data-en="Tap to capture">タップして撮影</p>
+    </div>
+  </div>
+  <input type="file" accept="image/*" capture="environment" id="camera-input" onchange="onPhotoSelected(event)">
+
+  <button class="btn-primary" id="analyze-btn" onclick="analyzePhoto()" disabled>
+    <span>✦</span>
+    <span data-ja="AIで解析する" data-en="Analyze with AI">AIで解析する</span>
+  </button>
+
+  <!-- RESULT -->
+  <div class="result-card" id="result-card">
+    <div class="meta-row">
+      <div class="meta-chip" id="meta-date">📅 —</div>
+      <div class="meta-chip" id="meta-loc">📍 —</div>
+      <div class="meta-chip" id="meta-mode">📖 表紙</div>
+    </div>
+
+    <div class="field-row">
+      <div class="field-label" data-ja="書名" data-en="Title">書名</div>
+      <input class="editable-field" id="f-title" type="text" placeholder="—">
+    </div>
+    <div class="field-row">
+      <div class="field-label" data-ja="著者" data-en="Author">著者</div>
+      <input class="editable-field" id="f-author" type="text" placeholder="—">
+    </div>
+    <div class="field-row" id="row-isbn" style="display:none">
+      <div class="field-label">ISBN</div>
+      <input class="editable-field mono" id="f-isbn" type="text" placeholder="—">
+    </div>
+    <div class="field-row" id="row-publisher" style="display:none">
+      <div class="field-label" data-ja="出版社" data-en="Publisher">出版社</div>
+      <input class="editable-field" id="f-publisher" type="text" placeholder="—">
+    </div>
+    <div class="field-row">
+      <div class="field-label" data-ja="メモ" data-en="Memo">メモ</div>
+      <textarea class="editable-field" id="f-memo" placeholder="感想・気づき…"></textarea>
+    </div>
+
+    <button class="save-btn" id="save-btn" onclick="saveEntry()">
+      <span>💾</span>
+      <span data-ja="ログに保存" data-en="Save to Log">ログに保存</span>
+    </button>
+    <button class="btn-secondary" onclick="resetCapture()" data-ja="やり直す" data-en="Reset">やり直す</button>
+  </div>
+</div>
+
+<!-- PANEL: LOG -->
+<div class="panel" id="panel-log">
+
+  <div class="stats-row" id="stats-row">
+    <div class="stat-card">
+      <div class="stat-num" id="stat-total">0</div>
+      <div class="stat-label">BOOKS</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" id="stat-month">0</div>
+      <div class="stat-label">THIS MONTH</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" id="stat-synced">—</div>
+      <div class="stat-label">GITHUB</div>
+    </div>
+  </div>
+
+  <input class="search-box" id="search-input" type="search"
+    placeholder="🔍  書名・著者で検索 / Search…"
+    oninput="renderLog()">
+
+  <div class="export-row" style="margin-bottom:14px;">
+    <button class="export-btn" onclick="exportCSV()">
+      <span class="icon">⬇️</span>CSV
+    </button>
+    <button class="export-btn" onclick="syncGitHub()">
+      <span class="icon">🐙</span>GitHub Sync
+    </button>
+  </div>
+
+  <div id="log-list"></div>
+</div>
+
+<!-- PANEL: SETTINGS -->
+<div class="panel" id="panel-settings">
+  <p class="section-title" data-ja="設定" data-en="Settings">設定</p>
+
+  <div class="settings-section">
+    <div class="settings-label">Anthropic API Key</div>
+    <input class="settings-field" id="set-claude-key" type="password"
+      placeholder="sk-ant-…" oninput="saveSetting('claudeKey', this.value)">
+    <div class="settings-note">
+      <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>
+      でキーを取得してください。端末内のみに保存されます。
+    </div>
+  </div>
+
+  <div class="settings-section">
+    <div class="settings-label">GitHub Personal Access Token</div>
+    <input class="settings-field" id="set-gh-token" type="password"
+      placeholder="ghp_…" oninput="saveSetting('ghToken', this.value)">
+    <div class="settings-note">
+      Settings → Developer settings → Tokens (classic) で repo スコープのトークンを発行してください。
+    </div>
+  </div>
+
+  <div class="settings-section">
+    <div class="settings-label">GitHub Repository  <span style="font-size:.7rem;opacity:.6">(owner/repo)</span></div>
+    <input class="settings-field visible" id="set-gh-repo" type="text"
+      placeholder="your-name/booklog" oninput="saveSetting('ghRepo', this.value)">
+  </div>
+
+  <div class="settings-section">
+    <div class="settings-label">CSV Path in Repo</div>
+    <input class="settings-field visible" id="set-gh-path" type="text"
+      placeholder="data/booklog.csv" oninput="saveSetting('ghPath', this.value)">
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="settings-section">
+    <div class="settings-label" data-ja="データ管理" data-en="Data Management">データ管理</div>
+    <button class="btn-secondary" onclick="clearAllData()" style="color:var(--accent);border-color:var(--accent);">
+      🗑 ローカルデータを全削除
+    </button>
+  </div>
+
+  <div class="settings-section" style="margin-top:24px;">
+    <div class="settings-label">Version</div>
+    <div class="settings-note">積ん読ログ v1.0.0 · Built with Claude API</div>
+  </div>
+</div>
+
+<!-- DETAIL MODAL -->
+<div class="modal-overlay" id="detail-modal" onclick="closeModal(event)">
+  <div class="modal" id="detail-modal-inner">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="modal-title">—</div>
+    <div id="modal-body"></div>
+    <button class="btn-secondary" style="margin-top:16px; color:var(--accent); border-color:var(--accent);"
+      onclick="deleteEntry()" id="modal-delete-btn">🗑 削除</button>
+    <button class="btn-secondary" onclick="closeModal()" style="margin-top:8px;">閉じる</button>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────
+let lang = 'ja';
+let currentMode = 'cover';
+let currentImageB64 = null;
+let currentLocation = null;
+let entries = [];
+let selectedEntry = null;
+
+const STORAGE_KEY = 'booklog_entries';
+const SETTINGS_KEY = 'booklog_settings';
+
+let settings = {
+  claudeKey: '',
+  ghToken: '',
+  ghRepo: '',
+  ghPath: 'data/booklog.csv',
+};
+
+// ─────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────
+(function init() {
+  const saved = localStorage.getItem(ENTRIES_KEY = STORAGE_KEY);
+  if (saved) { try { entries = JSON.parse(saved); } catch(e){} }
+
+  const savedSettings = localStorage.getItem(SETTINGS_KEY);
+  if (savedSettings) { try { settings = {...settings, ...JSON.parse(savedSettings)}; } catch(e){} }
+
+  // Load settings into fields
+  document.getElementById('set-claude-key').value = settings.claudeKey;
+  document.getElementById('set-gh-token').value = settings.ghToken;
+  document.getElementById('set-gh-repo').value = settings.ghRepo;
+  document.getElementById('set-gh-path').value = settings.ghPath;
+
+  renderLog();
+  updateStats();
+  requestLocation();
+})();
+
+let ENTRIES_KEY = STORAGE_KEY;
+
+// ─────────────────────────────────────────────
+// LANG
+// ─────────────────────────────────────────────
+function toggleLang() {
+  lang = lang === 'ja' ? 'en' : 'ja';
+  document.getElementById('lang-btn').textContent = lang === 'ja' ? 'EN' : 'JP';
+  document.querySelectorAll('[data-ja]').forEach(el => {
+    el.textContent = el.getAttribute(`data-${lang}`);
+  });
+}
+
+// ─────────────────────────────────────────────
+// TABS
+// ─────────────────────────────────────────────
+function showTab(name) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+  if (name === 'log') { renderLog(); updateStats(); }
+}
+
+// ─────────────────────────────────────────────
+// SETTINGS
+// ─────────────────────────────────────────────
+function saveSetting(key, val) {
+  settings[key] = val;
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+}
+
+// ─────────────────────────────────────────────
+// LOCATION
+// ─────────────────────────────────────────────
+function requestLocation() {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(pos => {
+    currentLocation = {
+      lat: pos.coords.latitude.toFixed(5),
+      lng: pos.coords.longitude.toFixed(5),
+    };
+    document.getElementById('meta-loc').textContent = `📍 ${currentLocation.lat}, ${currentLocation.lng}`;
+  }, () => {
+    document.getElementById('meta-loc').textContent = '📍 —';
+  });
+}
+
+// ─────────────────────────────────────────────
+// MODE SELECT
+// ─────────────────────────────────────────────
+function selectMode(mode) {
+  currentMode = mode;
+  document.getElementById('mode-cover').classList.toggle('selected', mode === 'cover');
+  document.getElementById('mode-barcode').classList.toggle('selected', mode === 'barcode');
+  document.getElementById('meta-mode').textContent = mode === 'cover' ? '📖 表紙' : '▦ バーコード';
+}
+
+// ─────────────────────────────────────────────
+// CAMERA
+// ─────────────────────────────────────────────
+function openCamera() {
+  document.getElementById('camera-input').click();
+}
+
+function onPhotoSelected(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const dataUrl = ev.target.result;
+    currentImageB64 = dataUrl.split(',')[1];
+
+    const img = document.getElementById('preview-img');
+    img.src = dataUrl;
+    img.style.display = 'block';
+    document.getElementById('cam-placeholder').style.display = 'none';
+    document.getElementById('analyze-btn').disabled = false;
+
+    // set date
+    const now = new Date();
+    document.getElementById('meta-date').textContent = `📅 ${now.toLocaleDateString('ja-JP')}`;
+
+    // hide previous result
+    document.getElementById('result-card').classList.remove('show');
+  };
+  reader.readAsDataURL(file);
+  // reset so same file can be selected again
+  e.target.value = '';
+}
+
+// ─────────────────────────────────────────────
+// ANALYZE
+// ─────────────────────────────────────────────
+async function analyzePhoto() {
+  if (!currentImageB64) return;
+  if (!settings.claudeKey) {
+    toast('Claude API Keyを設定してください', 'error');
+    showTab('settings');
+    return;
+  }
+
+  showLoading(currentMode === 'cover'
+    ? '表紙を解析中 / Analyzing cover…'
+    : 'バーコードを解析中 / Reading barcode…');
+
+  const prompt = currentMode === 'cover'
+    ? `この本の表紙画像から以下の情報を抽出してください。
+必ずJSON形式のみで返答してください（マークダウン不要）。
+{
+  "title": "書名（不明の場合は空文字）",
+  "author": "著者名（不明の場合は空文字）",
+  "publisher": "出版社（不明の場合は空文字）",
+  "isbn": "ISBNがあれば（不明の場合は空文字）",
+  "language": "ja/en/other",
+  "confidence": "high/medium/low"
+}`
+    : `この画像のバーコード（ISBN）を読み取り、書籍情報を返してください。
+バーコードが読めない場合はisbnを空文字にしてください。
+必ずJSON形式のみで返答してください（マークダウン不要）。
+{
+  "isbn": "ISBNバーコードの数字列",
+  "title": "ISBNから推測できる書名（不明は空文字）",
+  "author": "著者（不明は空文字）",
+  "publisher": "出版社（不明は空文字）",
+  "confidence": "high/medium/low"
+}`;
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': settings.claudeKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+      },
+      body: JSON.stringify({
+        model: 'claude-opus-4-5',
+        max_tokens: 512,
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: currentImageB64 } },
+            { type: 'text', text: prompt }
+          ]
+        }]
+      })
+    });
+
+    const data = await resp.json();
+    hideLoading();
+
+    if (data.error) {
+      toast('API Error: ' + data.error.message, 'error');
+      return;
+    }
+
+    let text = data.content.map(b => b.text || '').join('');
+    // strip markdown fences if present
+    text = text.replace(/```json|```/g, '').trim();
+
+    let result = {};
+    try { result = JSON.parse(text); } catch(e) {
+      toast('解析結果のパースに失敗しました', 'error');
+      return;
+    }
+
+    showResult(result);
+
+    // If barcode + ISBN found, try Open Library
+    if (currentMode === 'barcode' && result.isbn && result.isbn.length >= 10) {
+      fetchOpenLibrary(result.isbn);
+    }
+
+  } catch(e) {
+    hideLoading();
+    toast('通信エラー: ' + e.message, 'error');
+  }
+}
+
+async function fetchOpenLibrary(isbn) {
+  try {
+    const resp = await fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`);
+    const data = await resp.json();
+    const key = `ISBN:${isbn}`;
+    if (data[key]) {
+      const book = data[key];
+      if (book.title && !document.getElementById('f-title').value) {
+        document.getElementById('f-title').value = book.title;
+      }
+      if (book.authors?.[0]?.name && !document.getElementById('f-author').value) {
+        document.getElementById('f-author').value = book.authors[0].name;
+      }
+      if (book.publishers?.[0]?.name && !document.getElementById('f-publisher').value) {
+        document.getElementById('f-publisher').value = book.publishers[0].name;
+      }
+      toast('Open Libraryから書籍情報を取得しました ✓', 'success');
+    }
+  } catch(e) {
+    // silently fail — it's a bonus
+  }
+}
+
+function showResult(result) {
+  document.getElementById('f-title').value = result.title || '';
+  document.getElementById('f-author').value = result.author || '';
+  document.getElementById('f-isbn').value = result.isbn || '';
+  document.getElementById('f-publisher').value = result.publisher || '';
+  document.getElementById('f-memo').value = '';
+
+  document.getElementById('row-isbn').style.display = result.isbn ? 'block' : 'none';
+  document.getElementById('row-publisher').style.display = result.publisher ? 'block' : 'none';
+
+  document.getElementById('result-card').classList.add('show');
+  document.getElementById('result-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ─────────────────────────────────────────────
+// SAVE
+// ─────────────────────────────────────────────
+function saveEntry() {
+  const title = document.getElementById('f-title').value.trim();
+  if (!title) { toast('書名を入力してください', 'error'); return; }
+
+  const entry = {
+    id: Date.now().toString(),
+    date: new Date().toISOString(),
+    mode: currentMode,
+    title,
+    author: document.getElementById('f-author').value.trim(),
+    isbn: document.getElementById('f-isbn').value.trim(),
+    publisher: document.getElementById('f-publisher').value.trim(),
+    memo: document.getElementById('f-memo').value.trim(),
+    lat: currentLocation?.lat || '',
+    lng: currentLocation?.lng || '',
+    imageB64: currentImageB64 ? 'data:image/jpeg;base64,' + currentImageB64 : '',
+  };
+
+  entries.unshift(entry);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+
+  toast('ログに保存しました ✓', 'success');
+  resetCapture();
+  showTab('log');
+
+  // Auto-sync if configured
+  if (settings.ghToken && settings.ghRepo) {
+    setTimeout(() => syncGitHub(true), 500);
+  }
+}
+
+function resetCapture() {
+  currentImageB64 = null;
+  document.getElementById('preview-img').style.display = 'none';
+  document.getElementById('cam-placeholder').style.display = 'block';
+  document.getElementById('analyze-btn').disabled = true;
+  document.getElementById('result-card').classList.remove('show');
+  document.getElementById('f-title').value = '';
+  document.getElementById('f-author').value = '';
+  document.getElementById('f-isbn').value = '';
+  document.getElementById('f-publisher').value = '';
+  document.getElementById('f-memo').value = '';
+  requestLocation();
+}
+
+// ─────────────────────────────────────────────
+// LOG LIST
+// ─────────────────────────────────────────────
+function renderLog() {
+  const q = (document.getElementById('search-input')?.value || '').toLowerCase();
+  const filtered = entries.filter(e =>
+    e.title.toLowerCase().includes(q) ||
+    (e.author || '').toLowerCase().includes(q)
+  );
+
+  const list = document.getElementById('log-list');
+  if (filtered.length === 0) {
+    list.innerHTML = `<div class="empty-state">
+      <span class="empty-icon">📚</span>
+      <p>${q ? '検索結果がありません' : 'まだ記録がありません。<br>📷 撮影タブから始めましょう！'}</p>
+    </div>`;
+    return;
+  }
+
+  list.innerHTML = filtered.map(e => {
+    const d = new Date(e.date);
+    const dateStr = d.toLocaleDateString('ja-JP', {year:'numeric',month:'2-digit',day:'2-digit'});
+    const badge = e.mode === 'cover'
+      ? '<span class="badge cover">表紙</span>'
+      : '<span class="badge barcode">▦ ISBN</span>';
+    const thumb = e.imageB64
+      ? `<div class="log-thumb"><img src="${e.imageB64}" alt="thumb"></div>`
+      : `<div class="log-thumb">📖</div>`;
+    return `<div class="log-item" onclick="openDetail('${e.id}')">
+      ${thumb}
+      <div class="log-info">
+        <div class="log-title">${esc(e.title)}</div>
+        <div class="log-author">${esc(e.author || '著者不明')}</div>
+        <div class="log-meta">${dateStr} ${badge} ${e.isbn ? `· ${e.isbn}` : ''}</div>
+        ${e.memo ? `<div class="log-memo">${esc(e.memo)}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function updateStats() {
+  document.getElementById('stat-total').textContent = entries.length;
+  const now = new Date();
+  const thisMonth = entries.filter(e => {
+    const d = new Date(e.date);
+    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+  }).length;
+  document.getElementById('stat-month').textContent = thisMonth;
+  document.getElementById('stat-synced').textContent = settings.ghRepo ? '✓' : '—';
+}
+
+// ─────────────────────────────────────────────
+// DETAIL MODAL
+// ─────────────────────────────────────────────
+function openDetail(id) {
+  selectedEntry = entries.find(e => e.id === id);
+  if (!selectedEntry) return;
+
+  const e = selectedEntry;
+  const d = new Date(e.date);
+  const dateStr = d.toLocaleString('ja-JP');
+
+  document.getElementById('modal-title').textContent = e.title;
+  document.getElementById('modal-body').innerHTML = `
+    ${e.imageB64 ? `<img src="${e.imageB64}" style="width:100%;border-radius:12px;margin-bottom:14px;max-height:220px;object-fit:cover;">` : ''}
+    <div class="field-row"><div class="field-label">著者</div><div class="field-value">${esc(e.author||'—')}</div></div>
+    ${e.isbn ? `<div class="field-row"><div class="field-label">ISBN</div><div class="field-value mono">${esc(e.isbn)}</div></div>` : ''}
+    ${e.publisher ? `<div class="field-row"><div class="field-label">出版社</div><div class="field-value">${esc(e.publisher)}</div></div>` : ''}
+    <div class="field-row"><div class="field-label">記録日時</div><div class="field-value muted">${dateStr}</div></div>
+    ${e.lat ? `<div class="field-row"><div class="field-label">位置</div><div class="field-value muted">${e.lat}, ${e.lng}</div></div>` : ''}
+    ${e.memo ? `<div class="field-row"><div class="field-label">メモ</div><div class="field-value" style="font-family:'Noto Sans JP';font-weight:400;white-space:pre-wrap">${esc(e.memo)}</div></div>` : ''}
+  `;
+  document.getElementById('detail-modal').classList.add('show');
+}
+
+function closeModal(e) {
+  if (!e || e.target === document.getElementById('detail-modal')) {
+    document.getElementById('detail-modal').classList.remove('show');
+  }
+}
+
+function deleteEntry() {
+  if (!selectedEntry) return;
+  if (!confirm(`「${selectedEntry.title}」を削除しますか？`)) return;
+  entries = entries.filter(e => e.id !== selectedEntry.id);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+  closeModal();
+  renderLog();
+  updateStats();
+  toast('削除しました', 'success');
+}
+
+// ─────────────────────────────────────────────
+// EXPORT CSV
+// ─────────────────────────────────────────────
+function buildCSV() {
+  const header = ['id','date','mode','title','author','isbn','publisher','memo','lat','lng'];
+  const rows = entries.map(e =>
+    header.map(k => `"${(e[k]||'').replace(/"/g,'""')}"`).join(',')
+  );
+  return [header.join(','), ...rows].join('\n');
+}
+
+function exportCSV() {
+  const csv = buildCSV();
+  const blob = new Blob(['\uFEFF' + csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'booklog.csv';
+  a.click(); URL.revokeObjectURL(url);
+  toast('CSVをダウンロードしました ✓', 'success');
+}
+
+// ─────────────────────────────────────────────
+// GITHUB SYNC
+// ─────────────────────────────────────────────
+async function syncGitHub(silent = false) {
+  if (!settings.ghToken || !settings.ghRepo || !settings.ghPath) {
+    if (!silent) { toast('GitHub設定を確認してください', 'error'); showTab('settings'); }
+    return;
+  }
+
+  if (!silent) showLoading('GitHubに同期中 / Syncing…');
+
+  const csv = buildCSV();
+  const encoded = btoa(unescape(encodeURIComponent(csv)));
+  const apiBase = `https://api.github.com/repos/${settings.ghRepo}/contents/${settings.ghPath}`;
+  const headers = {
+    'Authorization': `token ${settings.ghToken}`,
+    'Accept': 'application/vnd.github.v3+json',
+    'Content-Type': 'application/json',
+  };
+
+  try {
+    // Get existing file SHA (if exists)
+    let sha = null;
+    const getResp = await fetch(apiBase, { headers });
+    if (getResp.ok) {
+      const existing = await getResp.json();
+      sha = existing.sha;
+    }
+
+    // Commit
+    const body = {
+      message: `📚 booklog update ${new Date().toISOString().slice(0,10)} (${entries.length} entries)`,
+      content: encoded,
+      ...(sha ? { sha } : {}),
+    };
+
+    const putResp = await fetch(apiBase, {
+      method: 'PUT', headers,
+      body: JSON.stringify(body),
+    });
+
+    hideLoading();
+    if (putResp.ok) {
+      toast('GitHubに同期しました ✓', 'success');
+      updateStats();
+    } else {
+      const err = await putResp.json();
+      toast('GitHub Error: ' + (err.message || putResp.status), 'error');
+    }
+  } catch(e) {
+    hideLoading();
+    toast('通信エラー: ' + e.message, 'error');
+  }
+}
+
+// ─────────────────────────────────────────────
+// DATA MANAGEMENT
+// ─────────────────────────────────────────────
+function clearAllData() {
+  if (!confirm('全データを削除しますか？この操作は元に戻せません。')) return;
+  entries = [];
+  localStorage.removeItem(STORAGE_KEY);
+  renderLog(); updateStats();
+  toast('データを削除しました', 'success');
+}
+
+// ─────────────────────────────────────────────
+// UI HELPERS
+// ─────────────────────────────────────────────
+function showLoading(text = '処理中…') {
+  document.getElementById('loading-text').textContent = text;
+  document.getElementById('loading').classList.add('show');
+}
+function hideLoading() {
+  document.getElementById('loading').classList.remove('show');
+}
+
+let toastTimer;
+function toast(msg, type = '') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.className = 'toast', 3000);
+}
+
+// ─────────────────────────────────────────────
+// SERVICE WORKER
+// ─────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+function esc(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>

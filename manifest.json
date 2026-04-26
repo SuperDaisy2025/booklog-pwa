@@ -1,0 +1,26 @@
+{
+  "name": "積ん読ログ / BookLog",
+  "short_name": "積ん読ログ",
+  "description": "読書ログPWA - カメラで本を記録",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#fffcf5",
+  "theme_color": "#1a1a2e",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["books", "productivity", "lifestyle"],
+  "lang": "ja"
+}
