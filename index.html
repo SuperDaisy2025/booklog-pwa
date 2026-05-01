@@ -83,6 +83,30 @@
   .panel { display: none; padding: 20px 16px 100px; }
   .panel.active { display: block; }
 
+  /* ── GUIDE MESSAGE ── */
+  .guide-msg {
+    background: var(--ink); border-radius: 14px;
+    padding: 16px; margin-bottom: 16px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .guide-icon { font-size: 1.8rem; flex-shrink: 0; }
+  .guide-text { color: var(--paper); font-size: .88rem; line-height: 1.6; }
+  .guide-text strong { color: var(--gold); }
+
+  /* ── BARCODE HINT ── */
+  .barcode-hint {
+    background: #f0f8f4; border: 1.5px solid #b5dcc9;
+    border-radius: 12px; padding: 14px; margin-bottom: 14px;
+  }
+  .barcode-diagram { font-family: 'DM Mono', monospace; }
+  .barcode-visual { font-size: 1.1rem; letter-spacing: .05em; margin-bottom: 2px; }
+  .isbn-bar { color: var(--success); }
+  .price-bar { color: var(--muted); }
+  .barcode-num { font-size: .72rem; color: var(--muted); margin-bottom: 8px; }
+  .barcode-divider-line { height: 1px; background: var(--border); margin: 8px 0; }
+  .barcode-note { font-size: .8rem; color: #2d7a5c; margin-top: 8px; line-height: 1.5; }
+  .barcode-note strong { color: var(--success); }
+
   /* ── SECTION TITLE ── */
   .section-title {
     font-family: 'Shippori Mincho', serif;
@@ -445,7 +469,13 @@
 
 <!-- PANEL: CAPTURE -->
 <div class="panel active" id="panel-capture">
-  <p class="section-title" data-ja="撮影モード" data-en="Scan Mode">撮影モード</p>
+
+  <!-- 案内メッセージ -->
+  <div class="guide-msg" id="guide-msg">
+    <div class="guide-icon">📚</div>
+    <div class="guide-text">本情報を読み取るため、<br><strong>表紙</strong>か<strong>バーコード</strong>の写真を撮ってください</div>
+    <div class="guide-text-en" style="display:none">To log a book, take a photo of the<br><strong>cover</strong> or <strong>barcode</strong></div>
+  </div>
 
   <div class="mode-btns">
     <div class="mode-btn selected" id="mode-cover" onclick="selectMode('cover')">
@@ -458,6 +488,24 @@
     </div>
   </div>
 
+  <!-- バーコードヒント -->
+  <div class="barcode-hint" id="barcode-hint" style="display:none">
+    <div class="barcode-hint-inner">
+      <div class="barcode-diagram">
+        <div class="barcode-top">
+          <div class="barcode-visual isbn-bar">▐▌▐▌▐▐▌▌▐▌▐▌▐▐▌▌▐▌▐▌</div>
+          <div class="barcode-num">978-4-XXXXXXXXX ✅ ISBN</div>
+        </div>
+        <div class="barcode-divider-line"></div>
+        <div class="barcode-bottom">
+          <div class="barcode-visual price-bar">▐▌▐▐▌▌▐▌▐▌▐▐</div>
+          <div class="barcode-num" style="opacity:.45">192XXXX ❌ 価格コード</div>
+        </div>
+      </div>
+      <p class="barcode-note">バーコードが2つある場合は<strong>上（ISBN）</strong>を撮ってください</p>
+    </div>
+  </div>
+
   <div class="camera-card" onclick="openCamera()">
     <img id="preview-img" src="" alt="preview">
     <div class="camera-placeholder" id="cam-placeholder">
@@ -467,7 +515,7 @@
   </div>
   <input type="file" accept="image/*" capture="environment" id="camera-input" onchange="onPhotoSelected(event)">
 
-  <button class="btn-primary" id="analyze-btn" onclick="analyzePhoto()" disabled>
+  <button class="btn-primary" id="analyze-btn" onclick="analyzePhoto()" style="display:none">
     <span>✦</span>
     <span data-ja="AIで解析する" data-en="Analyze with AI">AIで解析する</span>
   </button>
@@ -613,7 +661,8 @@ let lang = 'ja';
 let currentMode = 'cover';
 let currentImageB64 = null;
 let currentLocation = null;
-let entries = [];
+let currentCoverUrl = null;
+let currentCoverExternalUrl = null;
 let selectedEntry = null;
 
 const STORAGE_KEY = 'booklog_entries';
@@ -703,6 +752,7 @@ function selectMode(mode) {
   document.getElementById('mode-cover').classList.toggle('selected', mode === 'cover');
   document.getElementById('mode-barcode').classList.toggle('selected', mode === 'barcode');
   document.getElementById('meta-mode').textContent = mode === 'cover' ? '📖 表紙' : '▦ バーコード';
+  document.getElementById('barcode-hint').style.display = mode === 'barcode' ? 'block' : 'none';
 }
 
 // ─────────────────────────────────────────────
@@ -725,7 +775,10 @@ function onPhotoSelected(e) {
     img.src = dataUrl;
     img.style.display = 'block';
     document.getElementById('cam-placeholder').style.display = 'none';
-    document.getElementById('analyze-btn').disabled = false;
+
+    // 撮影後にボタンを表示
+    document.getElementById('analyze-btn').style.display = 'flex';
+    document.getElementById('guide-msg').style.display = 'none';
 
     // set date
     const now = new Date();
@@ -735,7 +788,6 @@ function onPhotoSelected(e) {
     document.getElementById('result-card').classList.remove('show');
   };
   reader.readAsDataURL(file);
-  // reset so same file can be selected again
   e.target.value = '';
 }
 
@@ -750,32 +802,25 @@ async function analyzePhoto() {
     return;
   }
 
-  showLoading(currentMode === 'cover'
-    ? '表紙を解析中 / Analyzing cover…'
-    : 'バーコードを解析中 / Reading barcode…');
+  if (currentMode === 'barcode') {
+    await analyzeBarcodeWithZXing();
+  } else {
+    await analyzeCover();
+  }
+}
 
-  const prompt = currentMode === 'cover'
-    ? `この本の表紙画像から以下の情報を抽出してください。
+// ── 表紙解析 ──
+async function analyzeCover() {
+  showLoading('表紙を解析中…');
+  const prompt = `この本の表紙画像から以下の情報を抽出してください。
 必ずJSON形式のみで返答してください（マークダウン不要）。
 {
   "title": "書名（不明の場合は空文字）",
   "author": "著者名（不明の場合は空文字）",
   "publisher": "出版社（不明の場合は空文字）",
   "isbn": "ISBNがあれば（不明の場合は空文字）",
-  "language": "ja/en/other",
-  "confidence": "high/medium/low"
-}`
-    : `この画像のバーコード（ISBN）を読み取り、書籍情報を返してください。
-バーコードが読めない場合はisbnを空文字にしてください。
-必ずJSON形式のみで返答してください（マークダウン不要）。
-{
-  "isbn": "ISBNバーコードの数字列",
-  "title": "ISBNから推測できる書名（不明は空文字）",
-  "author": "著者（不明は空文字）",
-  "publisher": "出版社（不明は空文字）",
   "confidence": "high/medium/low"
 }`;
-
   try {
     const resp = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -788,68 +833,173 @@ async function analyzePhoto() {
       body: JSON.stringify({
         model: 'claude-opus-4-5',
         max_tokens: 512,
-        messages: [{
-          role: 'user',
-          content: [
-            { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: currentImageB64 } },
-            { type: 'text', text: prompt }
-          ]
-        }]
+        messages: [{ role: 'user', content: [
+          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: currentImageB64 } },
+          { type: 'text', text: prompt }
+        ]}]
       })
     });
-
     const data = await resp.json();
     hideLoading();
-
-    if (data.error) {
-      toast('API Error: ' + data.error.message, 'error');
-      return;
-    }
-
-    let text = data.content.map(b => b.text || '').join('');
-    // strip markdown fences if present
-    text = text.replace(/```json|```/g, '').trim();
-
+    if (data.error) { toast('API Error: ' + data.error.message, 'error'); return; }
+    let text = data.content.map(b => b.text||'').join('').replace(/```json|```/g,'').trim();
     let result = {};
-    try { result = JSON.parse(text); } catch(e) {
-      toast('解析結果のパースに失敗しました', 'error');
-      return;
-    }
-
+    try { result = JSON.parse(text); } catch(e) { toast('解析結果のパースに失敗しました', 'error'); return; }
     showResult(result);
-
-    // If barcode + ISBN found, try Open Library
-    if (currentMode === 'barcode' && result.isbn && result.isbn.length >= 10) {
-      fetchOpenLibrary(result.isbn);
-    }
-
+    // ISBNがあれば表紙画像も取得
+    if (result.isbn) fetchBookCover(result.isbn);
   } catch(e) {
     hideLoading();
     toast('通信エラー: ' + e.message, 'error');
   }
 }
 
-async function fetchOpenLibrary(isbn) {
+// ── バーコード解析（ZXing → Open Library → Claude補完）──
+async function analyzeBarcodeWithZXing() {
+  showLoading('バーコードを読み取り中…');
+  try {
+    // ZXingをCDNから動的ロード
+    await loadZXing();
+
+    const img = document.getElementById('preview-img');
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+    const codeReader = new ZXing.BrowserMultiFormatReader();
+    let isbn = null;
+
+    try {
+      // ZXingでデコード
+      const result = await new Promise((resolve, reject) => {
+        try {
+          const hints = new Map();
+          hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+            ZXing.BarcodeFormat.EAN_13,
+            ZXing.BarcodeFormat.EAN_8,
+            ZXing.BarcodeFormat.CODE_128,
+          ]);
+          const reader = new ZXing.MultiFormatReader();
+          reader.setHints(hints);
+          const luminanceSource = new ZXing.RGBLuminanceSource(
+            new Uint8ClampedArray(imageData.data), canvas.width, canvas.height
+          );
+          const binaryBitmap = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(luminanceSource));
+          resolve(reader.decode(binaryBitmap));
+        } catch(e) { reject(e); }
+      });
+      isbn = result.getText();
+    } catch(e) {
+      // ZXingで読めなければClaudeにフォールバック
+      isbn = await readBarcodeWithClaude();
+    }
+
+    if (!isbn) {
+      hideLoading();
+      toast('バーコードを読み取れませんでした。もう一度撮影してください。', 'error');
+      return;
+    }
+
+    // ISBNの正規化（978始まりのEAN-13）
+    isbn = isbn.replace(/[^0-9X]/gi, '');
+
+    showLoading('書籍情報を取得中…');
+    // Open Library で情報取得
+    const bookInfo = await fetchBookInfoByISBN(isbn);
+    hideLoading();
+
+    showResult({ isbn, ...bookInfo });
+    // 表紙画像取得
+    fetchBookCover(isbn);
+
+  } catch(e) {
+    hideLoading();
+    toast('エラー: ' + e.message, 'error');
+  }
+}
+
+// ZXingの動的ロード
+function loadZXing() {
+  return new Promise((resolve, reject) => {
+    if (window.ZXing) { resolve(); return; }
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.19.1/umd/index.min.js';
+    s.onload = resolve; s.onerror = reject;
+    document.head.appendChild(s);
+  });
+}
+
+// ClaudeでISBN読み取り（フォールバック）
+async function readBarcodeWithClaude() {
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': settings.claudeKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify({
+      model: 'claude-opus-4-5',
+      max_tokens: 128,
+      messages: [{ role: 'user', content: [
+        { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: currentImageB64 } },
+        { type: 'text', text: 'この画像のバーコードの数字列をそのまま返してください。数字のみ、他は何も含めないでください。読めない場合は空文字を返してください。' }
+      ]}]
+    })
+  });
+  const data = await resp.json();
+  if (data.error) return null;
+  const text = data.content.map(b => b.text||'').join('').trim();
+  return text.replace(/[^0-9X]/gi, '') || null;
+}
+
+// Open LibraryでISBNから書籍情報取得
+async function fetchBookInfoByISBN(isbn) {
   try {
     const resp = await fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`);
     const data = await resp.json();
     const key = `ISBN:${isbn}`;
     if (data[key]) {
       const book = data[key];
-      if (book.title && !document.getElementById('f-title').value) {
-        document.getElementById('f-title').value = book.title;
-      }
-      if (book.authors?.[0]?.name && !document.getElementById('f-author').value) {
-        document.getElementById('f-author').value = book.authors[0].name;
-      }
-      if (book.publishers?.[0]?.name && !document.getElementById('f-publisher').value) {
-        document.getElementById('f-publisher').value = book.publishers[0].name;
-      }
-      toast('Open Libraryから書籍情報を取得しました ✓', 'success');
+      return {
+        title: book.title || '',
+        author: book.authors?.[0]?.name || '',
+        publisher: book.publishers?.[0]?.name || '',
+      };
     }
-  } catch(e) {
-    // silently fail — it's a bonus
-  }
+  } catch(e) {}
+  return { title: '', author: '', publisher: '' };
+}
+
+// 表紙画像をOpen Library / Google Booksから取得
+async function fetchBookCover(isbn) {
+  if (!isbn) return;
+  const cleanIsbn = isbn.replace(/[^0-9X]/gi, '');
+
+  // Open Library covers API
+  const coverUrl = `https://covers.openlibrary.org/b/isbn/${cleanIsbn}-M.jpg`;
+
+  // 画像が実在するか確認
+  const img = new Image();
+  img.onload = () => {
+    if (img.naturalWidth > 10) { // 1pxのプレースホルダーは除外
+      currentCoverUrl = coverUrl;
+      // プレビューを表紙画像で差し替え（バーコードモードのみ）
+      if (currentMode === 'barcode') {
+        const preview = document.getElementById('preview-img');
+        preview.src = coverUrl;
+        // 保存時もこの画像を使う
+        currentImageB64 = null;
+        currentCoverExternalUrl = coverUrl;
+      }
+      toast('表紙画像を取得しました ✓', 'success');
+    }
+  };
+  img.src = coverUrl;
 }
 
 function showResult(result) {
@@ -884,7 +1034,9 @@ function saveEntry() {
     memo: document.getElementById('f-memo').value.trim(),
     lat: currentLocation?.lat || '',
     lng: currentLocation?.lng || '',
-    imageB64: currentImageB64 ? 'data:image/jpeg;base64,' + currentImageB64 : '',
+    imageB64: currentCoverExternalUrl
+      ? currentCoverExternalUrl  // バーコードモードはOpen Libraryの表紙URL
+      : (currentImageB64 ? 'data:image/jpeg;base64,' + currentImageB64 : ''),
   };
 
   entries.unshift(entry);
@@ -902,9 +1054,12 @@ function saveEntry() {
 
 function resetCapture() {
   currentImageB64 = null;
+  currentCoverUrl = null;
+  currentCoverExternalUrl = null;
   document.getElementById('preview-img').style.display = 'none';
   document.getElementById('cam-placeholder').style.display = 'block';
-  document.getElementById('analyze-btn').disabled = true;
+  document.getElementById('analyze-btn').style.display = 'none';
+  document.getElementById('guide-msg').style.display = 'flex';
   document.getElementById('result-card').classList.remove('show');
   document.getElementById('f-title').value = '';
   document.getElementById('f-author').value = '';
