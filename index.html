@@ -598,7 +598,7 @@
   <div class="settings-section">
     <div class="settings-label">Anthropic API Key</div>
     <input class="settings-field" id="set-claude-key" type="password"
-      placeholder="sk-ant-…" oninput="saveSetting('claudeKey', this.value)">
+      placeholder="sk-ant-…">
     <div class="settings-note">
       <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>
       でキーを取得してください。端末内のみに保存されます。
@@ -608,7 +608,7 @@
   <div class="settings-section">
     <div class="settings-label">GitHub Personal Access Token</div>
     <input class="settings-field" id="set-gh-token" type="password"
-      placeholder="ghp_…" oninput="saveSetting('ghToken', this.value)">
+      placeholder="ghp_…">
     <div class="settings-note">
       Settings → Developer settings → Tokens (classic) で repo スコープのトークンを発行してください。
     </div>
@@ -617,14 +617,19 @@
   <div class="settings-section">
     <div class="settings-label">GitHub Repository  <span style="font-size:.7rem;opacity:.6">(owner/repo)</span></div>
     <input class="settings-field visible" id="set-gh-repo" type="text"
-      placeholder="your-name/booklog" oninput="saveSetting('ghRepo', this.value)">
+      placeholder="your-name/booklog">
   </div>
 
   <div class="settings-section">
     <div class="settings-label">CSV Path in Repo</div>
     <input class="settings-field visible" id="set-gh-path" type="text"
-      placeholder="data/booklog.csv" oninput="saveSetting('ghPath', this.value)">
+      placeholder="data/booklog.csv">
   </div>
+
+  <button class="save-btn" onclick="saveAllSettings()" style="margin-bottom:20px;">
+    💾 設定を保存する
+  </button>
+  <div id="settings-saved-msg" style="display:none;text-align:center;color:var(--success);font-size:.85rem;margin-bottom:16px;">✓ 保存しました</div>
 
   <div class="divider"></div>
 
@@ -723,9 +728,17 @@ function showTab(name) {
 // ─────────────────────────────────────────────
 // SETTINGS
 // ─────────────────────────────────────────────
-function saveSetting(key, val) {
-  settings[key] = val;
+function saveAllSettings() {
+  settings.claudeKey  = document.getElementById('set-claude-key').value.trim();
+  settings.ghToken    = document.getElementById('set-gh-token').value.trim();
+  settings.ghRepo     = document.getElementById('set-gh-repo').value.trim();
+  settings.ghPath     = document.getElementById('set-gh-path').value.trim() || 'data/booklog.csv';
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+
+  const msg = document.getElementById('settings-saved-msg');
+  msg.style.display = 'block';
+  setTimeout(() => { msg.style.display = 'none'; }, 3000);
+  toast('設定を保存しました ✓', 'success');
 }
 
 // ─────────────────────────────────────────────
